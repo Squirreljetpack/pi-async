@@ -1,18 +1,24 @@
 {
   "name": "pi-async",
-  "version": "0.5.4",
+  "version": "0.5.5",
   "description": "Pi extension for async shell tasks: background/delayed runs, output-matching watches, a settle hold for interactive sessions and a structural headless backstop for pi -p, plus a TUI task rail — completion notifications wake your session.",
   "type": "module",
   "license": "MIT",
   "author": "zzjcool",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/zzjcool/pi-async.git"
+    "url": "git+https://github.com/Squirreljetpack/pi-async.git"
   },
-  "homepage": "https://github.com/zzjcool/pi-async#readme",
+  "homepage": "https://github.com/Squirreljetpack/pi-async#readme",
   "bugs": {
-    "url": "https://github.com/zzjcool/pi-async/issues"
+    "url": "https://github.com/Squirreljetpack/pi-async/issues"
   },
+  "contributors": [
+    {
+      "name": "zzjcool",
+      "url": "https://github.com/zzjcool"
+    }
+  ],
   "keywords": [
     "pi-package",
     "pi-extension",

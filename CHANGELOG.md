@@ -2,6 +2,22 @@
 
 本文件记录用户可见变更。格式参考 Keep a Changelog，版本遵循 SemVer。
 
+## 0.5.5 — 2026-12-11（fork：把「不许用 bash 等异步任务」写进指令面）
+
+本仓库是 `zzjcool/pi-async` 的个人 fork，以 `git:github.com/Squirreljetpack/pi-async` 安装（不再走 npm）。
+这一版只动模型可见文案与事后 nudge，运行时行为不变。
+
+### Changed
+
+- **常驻 guideline 新增第 2 条**：`async_run` 之后不许用 bash 的 `sleep` / `until` / `while` 等任务；
+  结束 turn 就是等待，还没有结果可报时直接不回复也是对的。
+- **`SKILL.md` 新增 `## Never wait in bash`**：原来只夹在模式表下的一句话扩成三条（不写轮询等待、不在
+  `async_run` 后用 `sleep` 等结果、无事可报时沉默收尾），并提到 `## When not to use async` 之前；routing
+  description 补上「否则会用 bash sleep/轮询等待」这一触发场景。
+- **nudge 分型**：`bash` 调用若是「纯 sleep ≥10s」且当前有任务在跑，不再回「async_run 可以在后台跑它」
+  （对没有工作量的等待是错建议），改为说明 bash sleep 不会等待异步任务、应结束 turn 等完成通知。
+- `package.json` 的 `repository` / `homepage` / `bugs` 指向 fork；`author` 仍是原作者，原作者进 `contributors`。
+
 ## 0.5.4 — 2026-11-24（快照不再撒谎：进程存活三态）
 
 快照不再撒谎（#116 / D-07 裁决 B）：终态快照**不声称**进程存活，不知道就写 `null` 并说明"不知道"。
