@@ -42,6 +42,17 @@ test("the skill keeps the facts the tool descriptions no longer carry", () => {
   assert.doesNotMatch(text, /\bTODO\b/, "no unfinished placeholders in a shipped playbook");
 });
 
+test("the skill forbids waiting for async work inside bash, before the mode advice", () => {
+  const text = readFileSync(SKILL_FILE, "utf8");
+  const lines = text.split("\n");
+  const start = lines.indexOf("## Never wait in bash");
+  assert.ok(start >= 0, "SKILL.md must carry the no-bash-wait section");
+  assert.ok(start > lines.indexOf("## Choose the mode"), "the rule follows the mode table it corrects");
+  const section = lines.slice(start, lines.indexOf("## When not to use async")).join("\n");
+  assert.match(section, /`async_run` and then `bash` a `sleep`/, "the run-then-sleep shape is named explicitly");
+  assert.match(section, /nothing to report yet/i, "a silent turn must be allowed");
+});
+
 /**
  * D-35 (0.4.1, revised by R2): the two new SKILL.md sections are frozen prose, so the whole block is
  * pinned line by line. A partial anchor list let the other 20 lines drift while the test stayed green

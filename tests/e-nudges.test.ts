@@ -103,6 +103,20 @@ test("bashNudge covers sleep-polling, the shape that burned 21% of foreground ti
   assert.equal(bashNudge({ command: "sleep 1" }), undefined);
 });
 
+test("bashNudge on a bare sleep tells the model a bash sleep cannot wait for a task", () => {
+  const waiting = "sleep 120";
+  const generic = bashNudge({ command: waiting, activeTasks: 0 }) ?? "";
+  assert.match(generic, /async_run could have run it in the background/, "no task running: the ordinary advice stands");
+
+  const nudge = bashNudge({ command: waiting, activeTasks: 2 }) ?? "";
+  assert.match(nudge, /bash sleep does not wait for an async task/);
+  assert.match(nudge, /end the turn and the completion notification wakes you/);
+  assert.doesNotMatch(nudge, /async_run could have/, "a wait with no work in it is not a detached-run candidate");
+
+  assert.equal(bashNudge({ command: "sleep 5", activeTasks: 2 }), undefined, "a short backoff is not a task wait");
+  assert.equal(bashNudge({ command: "sleep 30 && tail log", activeTasks: 2 }), bashNudge({ command: "sleep 30 && tail log", activeTasks: 0 }), "a sleep-poll still gets the generic advice");
+});
+
 test("asyncStateLine renders name, status and elapsed and is undefined when idle", () => {
   assert.equal(asyncStateLine([], 10_000), undefined, "idle sessions pay zero tokens");
 

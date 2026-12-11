@@ -132,20 +132,22 @@ const PROMPT_SNIPPETS = {
 } as const;
 
 /**
- * The four always-on guidelines (D-C3 + D-34), verbatim and in order. The fifth one is appended only
- * while `async_wait` is not exposed (D4): the prompt must never sell a tool this session lacks.
+ * The five always-on guidelines (D-C3 + D-34 + the no-bash-wait rule), verbatim and in order. The sixth
+ * one is appended only while `async_wait` is not exposed (D4): the prompt must never sell a tool this
+ * session lacks.
  */
 const ASYNC_RUN_PROMPT_GUIDELINES = [
   "Reach for async_run before bash when a command may outlive ~60s or never exit (builds, test suites, dev servers, watchers, network waits); quick file operations stay in bash.",
+  "Never wait for an async task from bash (no `sleep`, `until`, or `while` loop after the run): ending the turn is the wait, and a reply with nothing to report yet is fine.",
   "Do not sit in async_wait only to end a turn: if you do not need the result yet, end the turn and the completion notification wakes you. In a legion child, collect with async_wait before returning a verdict.",
   "Pass name so later calls address the task by name, and read output with async_logs (works while running) instead of re-running the command.",
   "Plan the batch first: launch independent long commands together (several async_run calls in one message) and collect them with a single async_wait later.",
 ];
 
-/** Appended as the fifth guideline when `async_wait` is not registered (D4). */
+/** Appended as the sixth guideline when `async_wait` is not registered (D4). */
 const WAIT_UNAVAILABLE_GUIDELINE = "async_wait is not available in this session (set PI_ASYNC_EXPOSE_WAIT=1 to expose it); end the turn and the completion notification wakes you, and read output with async_logs.";
 
-/** The guideline list the host sees: four frozen lines, plus the no-wait note when it applies. */
+/** The guideline list the host sees: five frozen lines, plus the no-wait note when it applies. */
 function asyncRunGuidelines(): string[] {
   return waitToolExposed() ? [...ASYNC_RUN_PROMPT_GUIDELINES] : [...ASYNC_RUN_PROMPT_GUIDELINES, WAIT_UNAVAILABLE_GUIDELINE];
 }

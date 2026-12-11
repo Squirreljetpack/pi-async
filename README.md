@@ -64,9 +64,10 @@ prompt's tools section — `async_run` is not the only entry point the model can
 
 `async_run` additionally ships four `promptGuidelines` in the system prompt: when to reach for it instead
 of `bash`, that ending a turn with running tasks is expected (the completion notification wakes the
-session), that `name` + `async_logs` beat re-running a command, and that independent long commands should
-be launched together in one batch and collected in a single pass. While `async_wait` is not exposed, a
-fifth guideline says so and points at `async_logs` instead.
+session), that `name` + `async_logs` beat re-running a command, that independent long commands should be
+launched together in one batch and collected in a single pass, and that a bash `sleep` / `until` / `while`
+loop is never how an async task is awaited (ending the turn is). While `async_wait` is not exposed, a sixth
+guideline says so and points at `async_logs` instead.
 
 The procedural detail — when **not** to use async at all, how to plan a batch of independent long
 commands up front, check-writing discipline, watch semantics, legion collection —
@@ -77,7 +78,9 @@ Two runtime nudges close the gap that a static prompt cannot:
 
 - after a foreground `bash` call of 60 s or more — or a `tail -f` / `until` / `watch` / `sleep N` shaped
 command — the tool result gets one extra line suggesting `async_run`. When the host does not report a wall
-time, the extension times the call from `tool_execution_start` instead of guessing;
+time, the extension times the call from `tool_execution_start` instead of guessing. A bare `sleep 10s+`
+while tasks are in flight gets the opposite line instead: a bash sleep does not wait for a detached task,
+so the turn should end;
 - while tasks are active, one `<async-state>` line is appended before each request (nothing is injected
 when idle, and an unchanged state is not repeated). Its closing sentence follows the **per-task** truth:
 a task started with `notifyOnCompletion: false` (or `triggerOnCompletion: false`) is marked `no-notify`,

@@ -33,6 +33,14 @@ export function isLongShapedCommand(command: string): boolean {
   return LONG_COMMAND_PATTERN.test(command);
 }
 
+/** A command that does nothing but sleep — no work an async task could have carried. */
+const WAIT_ONLY_PATTERN = /^\s*(?:sleep\s+\d+(?:\.\d+)?\s*[;&]?\s*)+$/;
+
+/** `true` when the command is a bare `sleep N` (optionally several), i.e. waiting and nothing else. */
+export function isWaitOnlyCommand(command: string): boolean {
+  return WAIT_ONLY_PATTERN.test(command);
+}
+
 /** `PI_ASYNC_NUDGE=0` disarms every nudge in this module. */
 const nudgesDisabled = (): boolean => process.env.PI_ASYNC_NUDGE === "0";
 
@@ -43,9 +51,14 @@ const nudgesDisabled = (): boolean => process.env.PI_ASYNC_NUDGE === "0";
  * D3/D6 (0.5.0): the blocking-mode escape hatch is gone from the product, so the nudge no longer
  * sells it — background + watch (or ending the turn) is the whole recommendation.
  */
-export function bashNudge(input: { command: string; wallTimeSeconds?: number }): string | undefined {
+export function bashNudge(input: { command: string; wallTimeSeconds?: number; activeTasks?: number }): string | undefined {
   const raw = input.wallTimeSeconds;
   const seconds = typeof raw === "number" && Number.isFinite(raw) ? Math.round(raw) : undefined;
+  // A bare sleep while tasks are in flight is the one shape whose advice has to change: "async_run could
+  // have run it" is wrong for a wait that has no work in it, because the detached task already runs.
+  if ((input.activeTasks ?? 0) > 0 && isWaitOnlyCommand(input.command) && isLongShapedCommand(input.command)) {
+    return "(bash sleep does not wait for an async task: it keeps running on its own — end the turn and the completion notification wakes you; a reply with nothing to report yet is fine)";
+  }
   // Threshold uses the raw value: rounding 59.6 up to "60s" must not trigger the nudge.
   const overBudget = typeof raw === "number" && Number.isFinite(raw) && raw >= LONG_FOREGROUND_SECONDS;
   if (!overBudget && !isLongShapedCommand(input.command)) return undefined;
@@ -179,6 +192,7 @@ export function registerNudges(pi: PiCtx, registry: TaskRegistry, opts?: { max?:
       if (typeof slice.toolCallId === "string") startedAt.delete(slice.toolCallId);
       const nudge = bashNudge({
         command: typeof slice.input?.command === "string" ? slice.input.command : "",
+        activeTasks: registry.list({ includeHistory: false }).length,
         ...(wall === undefined ? {} : { wallTimeSeconds: wall }),
       });
       if (!nudge) return undefined;

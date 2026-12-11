@@ -858,14 +858,15 @@ async_wait({ taskIds: string[], timeoutMs: number })   // timeoutMs 必填（sch
 - `async_run.description` 收缩为两句：
   `Run a shell command as a managed async task. mode=background (default) returns a taskId immediately; mode=delayed starts after delayMs.`
   （REV-29 删除 sync 半句。）check 纪律从 description 移除（见 REV-22）；模式语义下沉到字段级 description。
-- `promptGuidelines`（逐字；0.3.0 为 3 条，0.4.1 起第 4 条见 §21.2，区分主会话与 child）：
+- `promptGuidelines`（逐字；0.3.0 为 3 条，0.4.1 起第 4 条见 §21.2，区分主会话与 child；0.5.5 fork 起第 2 条为「禁止用 bash 等待异步任务」）：
   1. `Reach for async_run before bash when a command may outlive ~60s or never exit (builds, test suites, dev servers, watchers, network waits); quick file operations stay in bash.`
   2. `Do not sit in async_wait only to end a turn: if you do not need the result yet, end the turn and the completion notification wakes you. In a legion child, collect with async_wait before returning a verdict.`
   3. `Pass name so later calls address the task by name, and read output with async_logs (works while running) instead of re-running the command.`
   4. （0.4.1 / REV-27，§21.2）`Plan the batch first: launch independent long commands together (several async_run calls in one message) and collect them with a single async_wait later.`
-  5. （REV-29，仅 `!waitToolExposed()` 时追加）`async_wait is not available in this session (set PI_ASYNC_EXPOSE_WAIT=1 to expose it); end the turn and the completion notification wakes you, and read output with async_logs.`
-- 前 4 条顺序/内容**逐字冻结**（`tests/d-tool-contract.test.ts` 逐字 pin）；第 5 条是暴露态的纯追加，
-  暴露时不出现。
+  5. （0.5.5 fork）``Never wait for an async task from bash (no `sleep`, `until`, or `while` loop after the run): ending the turn is the wait, and a reply with nothing to report yet is fine.``
+  6. （REV-29，仅 `!waitToolExposed()` 时追加）`async_wait is not available in this session (set PI_ASYNC_EXPOSE_WAIT=1 to expose it); end the turn and the completion notification wakes you, and read output with async_logs.`
+- 第 1–4 条与第 5 条共用同一顺序/内容**逐字冻结**（`tests/d-tool-contract.test.ts` 逐字 pin），顺序即清单顺序；
+  第 6 条是暴露态的纯追加，暴露时不出现。
 - **回退开关**：无（文案是产品面，不是行为开关）。
 
 ### REV-21（情境注入：bash 事后教学 / 活跃状态行 / 主会话 settle 建议 / timeout guidance）

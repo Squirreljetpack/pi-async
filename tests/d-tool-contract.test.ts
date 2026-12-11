@@ -98,11 +98,14 @@ const D_C2_DESCRIPTION = "Run a shell command as a managed async task. mode=back
 /**
  * D-34 (0.4.1): the batch-planning guideline joined the three D-C3 ones, so the always-on prompt
  * now pushes "plan the batch / launch together in one message" instead of only "~60s means async".
- * D4 (0.5.0): these four are byte-frozen; the fifth line is appended only while `async_wait` is
+ * D4 (0.5.0): these five are byte-frozen; the sixth line is appended only while `async_wait` is
  * not exposed, so the prompt never sells a tool this session lacks.
+ * 0.5.5 (fork) inserts the no-bash-wait rule second: "end the turn" is the answer to `async_run` +
+ * `sleep`, not a detached wait with no work in it.
  */
 const D_C3_GUIDELINES = [
   "Reach for async_run before bash when a command may outlive ~60s or never exit (builds, test suites, dev servers, watchers, network waits); quick file operations stay in bash.",
+  "Never wait for an async task from bash (no `sleep`, `until`, or `while` loop after the run): ending the turn is the wait, and a reply with nothing to report yet is fine.",
   "Do not sit in async_wait only to end a turn: if you do not need the result yet, end the turn and the completion notification wakes you. In a legion child, collect with async_wait before returning a verdict.",
   "Pass name so later calls address the task by name, and read output with async_logs (works while running) instead of re-running the command.",
   "Plan the batch first: launch independent long commands together (several async_run calls in one message) and collect them with a single async_wait later.",
@@ -128,7 +131,7 @@ test("all six exposed tools carry a single-line promptSnippet verbatim from D-C1
   });
 });
 
-test("async_run promptGuidelines are the four frozen D-C3 + D-34 lines, plus the no-wait note by default", async () => {
+test("async_run promptGuidelines are the five frozen D-C3 + D-34 lines, plus the no-wait note by default", async () => {
   const { tools, cleanup } = makeRegistry();
   try {
     // Default surface (D4): async_wait is not registered, so the fifth line tells the model so.
@@ -137,7 +140,7 @@ test("async_run promptGuidelines are the four frozen D-C3 + D-34 lines, plus the
     for (const guideline of guidelines ?? []) {
       assert.doesNotMatch(guideline, /[\r\n]/, `guideline must stay one line: ${guideline}`);
     }
-    assert.equal(guidelines?.length, 5, "four frozen guidelines plus the no-wait note");
+    assert.equal(guidelines?.length, 6, "five frozen guidelines plus the no-wait note");
   } finally { await cleanup(); }
 
   await withExposedWaitAsync(async () => {
@@ -145,7 +148,7 @@ test("async_run promptGuidelines are the four frozen D-C3 + D-34 lines, plus the
     try {
       const guidelines = tool(exposed.tools, "async_run").promptGuidelines;
       assert.deepEqual(guidelines, D_C3_GUIDELINES, "an exposed async_wait needs no apology line");
-      assert.equal(guidelines?.length, 4, "the base four stay byte-identical and last");
+      assert.equal(guidelines?.length, 5, "the base five stay byte-identical and last");
     } finally { await exposed.cleanup(); }
   });
 });

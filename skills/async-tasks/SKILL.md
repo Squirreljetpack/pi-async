@@ -1,6 +1,6 @@
 ---
 name: async-tasks
-description: Run long shell commands (builds, servers, watchers) as async tasks and collect them correctly. Use when a command may outlive a minute, when a dev server or watcher must keep running, or when a watch condition must gate progress.
+description: Run long shell commands (builds, test suites, servers, watchers) as async tasks and collect them correctly. Use when a command may outlive a minute, when a dev server or watcher must keep running, when a watch condition must gate progress, or when you would otherwise wait for a result with a bash sleep or polling loop.
 ---
 
 # Async shell tasks
@@ -16,7 +16,14 @@ description: Run long shell commands (builds, servers, watchers) as async tasks 
 | Dev server, watcher, `tail -f`, anything that never exits | `async_run` `mode=background` + `watch` |
 | Start later (cool-down, retry window) | `async_run` `mode=delayed` with `delayMs` |
 
-Never wrap a long command in a `sleep`/`until` polling loop inside `bash`: that is the pattern `async_run` + `watch` replaces.
+## Never wait in bash
+
+- Never wrap a long command in a `sleep`/`until`/`while` loop to wait for it: `async_run` + `watch` replaces exactly
+  that, and the watch reports the condition you actually care about instead of a guessed duration.
+- Never `async_run` and then `bash` a `sleep` to wait for the result. The task is already detached: a bash sleep
+  burns the turn and returns nothing. End the turn; the completion notification wakes you.
+- Nothing to report yet is a complete turn. A reply with no message, or one short line naming what is still
+  running, is the correct ending — sleeping is not how you wait for an async task.
 
 ## When not to use async
 
