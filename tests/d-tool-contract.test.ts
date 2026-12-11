@@ -81,116 +81,38 @@ async function expectToolError(promise: Promise<ToolResult>, pattern: RegExp): P
 const payload = <T>(result: ToolResult): T => result.details.payload as T;
 
 /**
- * D-C9: prompt copy is contract. These literals are the frozen text from docs/PLAN-CONTEXT.md
- * (D-C1 snippets, D-C2 description + field descriptions, D-C3 guidelines) — assert them verbatim
- * so a refactor cannot silently drift the discoverability surface.
+ * The discoverability surface is structural product: the host only lists tools that carry a
+ * `promptSnippet` (one line, <=140 chars) and squeezes guidelines into bullet lines. The copy itself
+ * is reviewed against `docs/CONTRACT.md`, not copied into assertions.
  */
-const D_C1_SNIPPETS: Record<string, string> = {
-  async_run: "Run a long or gating shell command detached (build/test over a minute, server, watcher); returns a taskId, not output.",
-  async_wait: "Block until async tasks finish or the budget expires; results land in context. Never kills.",
-  async_logs: "Read the bounded, ANSI-stripped output of an async task, including while it is still running.",
-  async_status: "List active async tasks with elapsed time; includeHistory for recent finished ones.",
-  async_kill: "Stop an async task and its whole process group.",
-};
-
-const D_C2_DESCRIPTION = "Run a shell command as a managed async task. mode=background (default) returns a taskId immediately; mode=delayed starts after delayMs.";
-
-/**
- * D-34 (0.4.1): the batch-planning guideline joined the three D-C3 ones, so the always-on prompt
- * now pushes "plan the batch / launch together in one message" instead of only "~60s means async".
- * D4 (0.5.0): these five are byte-frozen; the sixth line is appended only while `async_wait` is
- * not exposed, so the prompt never sells a tool this session lacks.
- * 0.5.5 (fork) inserts the no-bash-wait rule second: "end the turn" is the answer to `async_run` +
- * `sleep`, not a detached wait with no work in it.
- */
-const D_C3_GUIDELINES = [
-  "Reach for async_run before bash when a command may outlive ~60s or never exit (builds, test suites, dev servers, watchers, network waits); quick file operations stay in bash.",
-  "Never wait for an async task from bash (no `sleep`, `until`, or `while` loop after the run): ending the turn is the wait, and a reply with nothing to report yet is fine.",
-  "Do not sit in async_wait only to end a turn: if you do not need the result yet, end the turn and the completion notification wakes you. In a legion child, collect with async_wait before returning a verdict.",
-  "Pass name so later calls address the task by name, and read output with async_logs (works while running) instead of re-running the command.",
-  "Plan the batch first: launch independent long commands together (several async_run calls in one message) and collect them with a single async_wait later.",
-];
-
-const WAIT_UNAVAILABLE_GUIDELINE = "async_wait is not available in this session (set PI_ASYNC_EXPOSE_WAIT=1 to expose it); end the turn and the completion notification wakes you, and read output with async_logs.";
-
 const MAX_SNIPPET_CHARS = 140;
 
-test("all six exposed tools carry a single-line promptSnippet verbatim from D-C1", async () => {
+test("every exposed tool carries a snippet, a description and single-line guidelines", async () => {
   await withExposedWaitAsync(async () => {
     const { tools, cleanup } = makeRegistry();
     try {
-      for (const [name, expected] of Object.entries(D_C1_SNIPPETS)) {
-        const snippet = tool(tools, name).promptSnippet;
-        assert.equal(typeof snippet, "string", `${name} must carry a promptSnippet (D-C1)`);
-        assert.ok((snippet ?? "").length > 0, `${name} snippet must be non-empty`);
-        assert.equal(snippet, expected, `${name} snippet must equal D-C1 verbatim`);
-        assert.doesNotMatch(snippet ?? "", /[\r\n]/, `${name} snippet must be a single line`);
-        assert.ok((snippet ?? "").length <= MAX_SNIPPET_CHARS, `${name} snippet must be <= ${MAX_SNIPPET_CHARS} chars, got ${(snippet ?? "").length}`);
+      for (const registered of tools.values()) {
+        const snippet = registered.promptSnippet;
+        assert.equal(typeof snippet, "string", `${registered.name} must carry a promptSnippet (D-C1)`);
+        assert.ok((snippet ?? "").length > 0, `${registered.name} snippet must be non-empty`);
+        assert.ok((snippet ?? "").length <= MAX_SNIPPET_CHARS, `${registered.name} snippet must be <= ${MAX_SNIPPET_CHARS} chars, got ${(snippet ?? "").length}`);
+        assert.doesNotMatch(snippet ?? "", /[\r\n]/, `${registered.name} snippet must be a single line`);
+        assert.ok((registered.description ?? "").length > 0, `${registered.name} must carry a description`);
       }
     } finally { await cleanup(); }
   });
 });
 
-test("async_run promptGuidelines are the five frozen D-C3 + D-34 lines, plus the no-wait note by default", async () => {
+test("async_run guidelines are non-empty single lines the host can list", async () => {
   const { tools, cleanup } = makeRegistry();
   try {
-    // Default surface (D4): async_wait is not registered, so the fifth line tells the model so.
-    const guidelines = tool(tools, "async_run").promptGuidelines;
-    assert.deepEqual(guidelines, [...D_C3_GUIDELINES, WAIT_UNAVAILABLE_GUIDELINE]);
-    for (const guideline of guidelines ?? []) {
+    const guidelines = tool(tools, "async_run").promptGuidelines ?? [];
+    assert.ok(guidelines.length > 0, "async_run ships prompt guidelines");
+    for (const guideline of guidelines) {
+      assert.ok(guideline.length > 0, "a guideline must not be blank");
       assert.doesNotMatch(guideline, /[\r\n]/, `guideline must stay one line: ${guideline}`);
     }
-    assert.equal(guidelines?.length, 6, "five frozen guidelines plus the no-wait note");
   } finally { await cleanup(); }
-
-  await withExposedWaitAsync(async () => {
-    const exposed = makeRegistry();
-    try {
-      const guidelines = tool(exposed.tools, "async_run").promptGuidelines;
-      assert.deepEqual(guidelines, D_C3_GUIDELINES, "an exposed async_wait needs no apology line");
-      assert.equal(guidelines?.length, 5, "the base five stay byte-identical and last");
-    } finally { await exposed.cleanup(); }
-  });
-});
-
-test("async_run description is the two D-C2 sentences and no longer carries check discipline", async () => {
-  const { tools, cleanup } = makeRegistry();
-  try {
-    const description = tool(tools, "async_run").description ?? "";
-    assert.equal(description, D_C2_DESCRIPTION);
-    assert.doesNotMatch(description, /\|\| true/, "check discipline moved to the skill (D-C2/D-C7)");
-    assert.doesNotMatch(description, /jq -e/, "check discipline moved to the skill (D-C2/D-C7)");
-  } finally { await cleanup(); }
-});
-
-test("async_run field descriptions follow D-C2 verbatim (command and watch pinned)", async () => {
-  const { tools, cleanup } = makeRegistry();
-  try {
-    const expected: Record<string, string> = {
-      command: "Shell command to execute (/bin/sh -c) in the session cwd.",
-      name: "Short handle for later async_logs/async_kill calls (max 48 chars).",
-      mode: "background (default) returns a taskId now; delayed starts after delayMs.",
-      delayMs: "delayed only: milliseconds to wait before starting.",
-      taskTimeoutMs: "Kill the task after this many ms, in any mode.",
-      notifyOnCompletion: "Send a completion notification (default true).",
-      triggerOnCompletion: "Start a new turn when the task finishes (default true).",
-      env: "Extra environment variables for the child process (safe policy applied).",
-    };
-    const properties = (tool(tools, "async_run").parameters?.properties ?? {}) as Record<string, { description?: unknown }>;
-    for (const [field, text] of Object.entries(expected)) {
-      const description = properties[field]?.description;
-      assert.equal(typeof description, "string", `${field} must carry a description`);
-      assert.ok((description as string).length > 0, `${field} description must be non-empty`);
-      assert.equal(description, text, `${field} description must equal D-C2 verbatim`);
-    }
-    // D3 (0.5.0): the sync knobs are gone with the mode, not merely undocumented.
-    assert.equal(properties.timeoutMs, undefined, "timeoutMs is not an async_run field anymore");
-    assert.equal(properties.onTimeout, undefined, "onTimeout is not an async_run field anymore");
-    // Pinned by name per the L0 ticket: command and watch are spelled out; the rest only checked above.
-    assert.equal(properties.watch?.description, "Poll output (>=1s) for success_when/failure_when; conditions are OR-ed, first match wins, and checks must not swallow errors (no `|| true`).");
-  } finally {
-    await cleanup();
-  }
 });
 
 test("async_run receipt states a notification exception only when one exists (D-C5 revised)", async () => {

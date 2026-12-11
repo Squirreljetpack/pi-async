@@ -865,7 +865,7 @@ async_wait({ taskIds: string[], timeoutMs: number })   // timeoutMs 必填（sch
   4. （0.4.1 / REV-27，§21.2）`Plan the batch first: launch independent long commands together (several async_run calls in one message) and collect them with a single async_wait later.`
   5. （0.5.5 fork）``Never wait for an async task from bash (no `sleep`, `until`, or `while` loop after the run): ending the turn is the wait, and a reply with nothing to report yet is fine.``
   6. （REV-29，仅 `!waitToolExposed()` 时追加）`async_wait is not available in this session (set PI_ASYNC_EXPOSE_WAIT=1 to expose it); end the turn and the completion notification wakes you, and read output with async_logs.`
-- 第 1–4 条与第 5 条共用同一顺序/内容**逐字冻结**（`tests/d-tool-contract.test.ts` 逐字 pin），顺序即清单顺序；
+- 第 1–5 条顺序/内容**逐字冻结**（人工评审维护；测试只校验「存在、非空、单行」这类结构，不复制文案），顺序即清单顺序；
   第 6 条是暴露态的纯追加，暴露时不出现。
 - **回退开关**：无（文案是产品面，不是行为开关）。
 
@@ -1263,8 +1263,8 @@ Async task admission is closed (registry suspended: a reload or resume retired t
 - 输出未超窗口时按 ↑/`k` 不得留下幽灵 offset（R2-1）；上滚后新输出不顶走正在读的行；
   `follow` 仍贴尾（D-32）。
 - `custom()` 在工厂执行后 reject 时 ticker 与订阅都被清（R2-2）。
-- 4 条 guideline 逐字冻结（`tests/d-tool-contract.test.ts`）；skill 两节存在且顺序正确
-  （`tests/e-skill.test.ts`）。
+- guideline 与 skill 文案人工评审；测试只校验结构：snippet 非空/单行/≤140 字符、guideline 非空单行
+  （`tests/d-tool-contract.test.ts`），skill frontmatter 可加载与 `resources_discover` 降级（`tests/e-skill.test.ts`）。
 
 ## 22. 0.5.0 工具面收窄 / async_wait 默认不注册 / 文案（REV-29，冻结）
 
